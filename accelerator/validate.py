@@ -50,6 +50,8 @@ def validate_agent(path: Path) -> list[Finding]:
     if cfg["card"]["eval_suite"] and not resolve_path(cfg, cfg["card"]["eval_suite"]).is_file():
         out.append(Finding("warning", f"card.eval_suite not found: {resolve_path(cfg, cfg['card']['eval_suite'])}"))
     out += _audit_findings(cfg)
+    if not cfg["service"]["auth_token"] and not cfg["service"]["allow_unauthenticated"]:
+        out.append(Finding("warning", "service.auth_token is not set: `accelerator agent serve` will refuse to start"))
     if cfg["fallbacks"] and cfg["model"] not in FALLBACK_MODELS:
         out.append(Finding("warning", f"model {cfg['model']} has no server-side fallback; 'fallbacks' will not be sent"))
     out.append(Finding("ok", f"agent '{cfg['name']}' on {cfg['model']} with {len(tools)} tool(s)"))
@@ -81,6 +83,10 @@ def validate_mcp(path: Path) -> list[Finding]:
     out = [Finding("error", f"tool inputs without descriptions: {missing}")] if missing else []
     out += _card_findings(cfg, required=("environment",))
     out += _audit_findings(cfg)
+    if cfg["transport"] == "stdio" and cfg["audit"]["enabled"] and cfg["audit"]["sink"] == "stdout":
+        out.append(Finding("error", "audit.sink 'stdout' corrupts the stdio protocol; use 'stderr' or 'file'"))
+    if cfg["transport"] == "streamable-http" and not cfg["http"]["auth_token"] and not cfg["http"]["allow_unauthenticated"]:
+        out.append(Finding("error", "transport is streamable-http but http.auth_token is not set"))
     out.append(Finding("ok", f"MCP server '{server.name}' builds from config"))
     return out
 

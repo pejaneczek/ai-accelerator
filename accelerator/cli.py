@@ -86,7 +86,7 @@ def cmd_agent_run(a: argparse.Namespace) -> int:
     else:
         print(result.text)
         print(f"\n[{result.stop_reason} after {result.turns} turn(s), {len(result.tool_calls)} tool call(s); "
-              f"run {result.run_id}, audit: {agent.audit.path or 'disabled'}]", file=sys.stderr)
+              f"run {result.run_id}, audit: {agent.audit.destination or 'disabled'}]", file=sys.stderr)
     return 0
 
 
@@ -96,7 +96,22 @@ def cmd_mcp_serve(a: argparse.Namespace) -> int:
     from accelerator.mcp.spec import MCP_SPEC
 
     cfg = load_config(MCP_SPEC, a.config)
-    build_server(cfg).run(cfg["transport"])
+    if cfg["transport"] == "streamable-http":
+        from accelerator.mcp.http import serve_http
+
+        serve_http(cfg)
+    else:
+        if cfg["audit"]["sink"] == "stdout":
+            raise ConfigError("audit.sink 'stdout' would corrupt the stdio protocol; use 'stderr' or 'file'")
+        build_server(cfg).run("stdio")
+    return 0
+
+
+def cmd_agent_serve(a: argparse.Namespace) -> int:
+    from accelerator.agent import Agent
+    from accelerator.agent.service import serve
+
+    serve(Agent.from_file(a.config, model=a.model))
     return 0
 
 
@@ -203,8 +218,13 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("--on-behalf-of", help="end user or ticket this run serves; recorded in the audit log")
     s.set_defaults(func=cmd_agent_run)
 
+    s = agent.add_parser("serve", help="serve the agent over HTTP (/healthz, /readyz, POST /v1/run)")
+    s.add_argument("config")
+    s.add_argument("--model", help="override the configured model")
+    s.set_defaults(func=cmd_agent_serve)
+
     mcp = sub.add_parser("mcp", help="MCP Server Package commands").add_subparsers(dest="sub", required=True)
-    s = mcp.add_parser("serve", help="start the server")
+    s = mcp.add_parser("serve", help="start the server (stdio, or HTTP when transport is streamable-http)")
     s.add_argument("config")
     s.set_defaults(func=cmd_mcp_serve)
     s = mcp.add_parser("docs", help="render tool input docs from the live schemas")

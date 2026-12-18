@@ -33,6 +33,8 @@ accelerator card my-agent                       # write ASSET.md: parameters, do
 accelerator config-docs agent                   # every setting, its default, what it does
 ```
 
+Step-by-step setup for a fictional company: [`examples/README.md`](examples/README.md).
+
 Worked examples: [`examples/support-agent`](examples/support-agent) (an agent),
 [`examples/support-agent-evals`](examples/support-agent-evals) (its eval suite) and
 [`examples/docs-mcp`](examples/docs-mcp) (an MCP server).
@@ -176,11 +178,32 @@ The gate fails when:
 - the candidate scores below `baseline - gate.tolerance`
 - optional: the pass rate falls below `gate.min_pass_rate`, or more than `gate.max_regressed_cases` cases regress
 
-[`.github/workflows/model-gate.yml`](.github/workflows/model-gate.yml) runs the gate by hand (`workflow_dispatch`)
-with an `ANTHROPIC_API_KEY` repository secret. After promoting a model, re-pin from the gate's report:
-`accelerator eval pin <suite> --from-report gate-report.json`.
+[`.github/workflows/promote-model.yml`](.github/workflows/promote-model.yml) runs the gate by hand. If it passes, it opens a
+pull request that switches production to the candidate and re-pins the baseline. See [Deployment](#deployment).
 
 > The example suite ships **without** a `baseline.json`. Pin one with your own credentials before you use the gate.
+
+## Deployment
+
+Assets run as containers from one runtime image ([`Dockerfile`](Dockerfile)):
+
+```bash
+accelerator agent serve examples/support-agent/agent.yaml     # HTTP: /healthz, /readyz, POST /v1/run
+accelerator mcp serve   examples/docs-mcp/server.yaml         # stdio, or HTTP /mcp with transport: streamable-http
+docker compose -f deploy/compose.yaml up --build               # both, as containers
+```
+
+- **Auth:** both HTTP services require a bearer token (`service.auth_token` / `http.auth_token`, by reference) and
+  refuse to start without one.
+- **Configuration:** each environment's settings live in [`deploy/env/`](deploy/env), and secrets are injected by
+  the platform.
+- **Audit:** records go to stdout in containers, for the log collector.
+- **Kubernetes:** manifests are in [`deploy/kubernetes/`](deploy/kubernetes). Each team ships its asset in its own
+  image built from [`deploy/Dockerfile.asset`](deploy/Dockerfile.asset).
+- **Model changes:** go through `promote-model.yml`, which runs the gate and then opens a PR. Merging the PR deploys
+  the change.
+
+Full guide: [`deploy/README.md`](deploy/README.md).
 
 ## Repository layout
 
@@ -193,9 +216,12 @@ accelerator/
   credentials.py     ${env:...}/${file:...} references and redaction
   audit.py           shared JSONL audit trail
   card.py            ASSET.md generation
+  agent/service.py   HTTP service for agents (`agent serve`)
+  mcp/http.py        remote MCP over HTTP with bearer auth (`mcp serve`)
   validate.py        packaging checks behind `accelerator validate`
   templates/         what `accelerator new` copies
-examples/            one worked example per asset type
+examples/            one worked example per asset type, plus a step-by-step setup guide
+deploy/              compose, Kubernetes, per-environment settings, team image Dockerfile
 docs/CONFIG.md       generated settings reference
 tests/               offline tests (fake Anthropic client)
 ```

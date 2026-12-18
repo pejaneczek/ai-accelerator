@@ -1,0 +1,103 @@
+# Model promotion: run the eval gate, and if it passes, open a pull request that
+# switches production to the candidate model and re-pins the baseline.
+# Merging that PR is the deployment decision; your CD then rolls it out.
+#
+# Needs: repository secret ANTHROPIC_API_KEY, and "Allow GitHub Actions to create
+# pull requests" (Settings > Actions > General). Optionally protect the
+# "production" environment with required reviewers.
+name: Model promotion
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Eval suite that gates the change
+        default: examples/support-agent-evals/suite.yaml
+      candidate_model:
+        description: Model to promote, e.g. claude-sonnet-5-5
+        required: true
+      env_file:
+        description: Environment file to update
+        default: deploy/env/production.env
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check inputs
+        env:
+          CANDIDATE: ${{ inputs.candidate_model }}
+          ENV_FILE: ${{ inputs.env_file }}
+          SUITE: ${{ inputs.suite }}
+        run: |
+          [[ "$CANDIDATE" =~ ^[a-z0-9][a-z0-9.-]{1,63}$ ]] || { echo "invalid model id"; exit 1; }
+          [[ "$ENV_FILE" =~ ^deploy/env/[a-z0-9-]+\.env$ ]] || { echo "env_file must be deploy/env/<name>.env"; exit 1; }
+          [[ "$SUITE" =~ ^[A-Za-z0-9_./-]+/suite\.yaml$ && "$SUITE" != *..* ]] || { echo "invalid suite path"; exit 1; }
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Run candidate against the pinned baseline
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SUITE: ${{ inputs.suite }}
+          CANDIDATE: ${{ inputs.candidate_model }}
+          ACCEL_EVAL__AUDIT__SINK: stdout
+          ACCEL_AGENT__AUDIT__SINK: stdout
+        run: accelerator eval gate "$SUITE" --model "$CANDIDATE" --out gate-report.json --on-behalf-of "gh-run-${{ github.run_id }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-report
+          path: gate-report.json
+
+  propose:
+    needs: gate
+    runs-on: ubuntu-latest
+    environment: production
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - uses: actions/download-artifact@v4
+        with:
+          name: gate-report
+      - name: Switch the model and re-pin the baseline
+        env:
+          SUITE: ${{ inputs.suite }}
+          CANDIDATE: ${{ inputs.candidate_model }}
+          ENV_FILE: ${{ inputs.env_file }}
+          ACCEL_EVAL__AUDIT__SINK: stdout
+        run: |
+          if grep -q '^ACCEL_AGENT__MODEL=' "$ENV_FILE"; then
+            sed -i "s|^ACCEL_AGENT__MODEL=.*|ACCEL_AGENT__MODEL=$CANDIDATE|" "$ENV_FILE"
+          else
+            echo "ACCEL_AGENT__MODEL=$CANDIDATE" >> "$ENV_FILE"
+          fi
+          accelerator eval pin "$SUITE" --from-report gate-report.json --note "promoted to $CANDIDATE by run ${{ github.run_id }}"
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SUITE: ${{ inputs.suite }}
+          CANDIDATE: ${{ inputs.candidate_model }}
+          ENV_FILE: ${{ inputs.env_file }}
+        run: |
+          BRANCH="promote/${CANDIDATE}-${{ github.run_id }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add "$ENV_FILE" "$(dirname "$SUITE")/baseline.json"
+          git commit -m "Promote $CANDIDATE (eval gate passed)"
+          git push origin "$BRANCH"
+          gh pr create --base main --head "$BRANCH" \
+            --title "Promote $CANDIDATE" \
+            --body "The eval gate passed for \`$CANDIDATE\` on \`$SUITE\` (run ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}). This PR sets \`ACCEL_AGENT__MODEL\` in \`$ENV_FILE\` and re-pins the baseline from the gate report. Merging it deploys the new model."

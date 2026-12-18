@@ -1,0 +1,48 @@
+# The order-support agent as an internal HTTP service (POST /v1/run).
+# Image: deploy/Dockerfile.asset built with ASSET_DIR=examples/support-agent.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-support
+  labels: {app: order-support}
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: order-support}
+  template:
+    metadata:
+      labels: {app: order-support}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: agent
+          image: registry.example.com/order-support:1.0.0   # replace with your registry and version
+          args: ["agent", "serve", "/assets/agent.yaml"]
+          ports: [{name: http, containerPort: 8080}]
+          envFrom:
+            - configMapRef: {name: accelerator-env}
+            - secretRef: {name: order-support-secrets}      # ANTHROPIC_API_KEY, AGENT_SERVICE_TOKEN, NW_REFUND_API_TOKEN
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 512Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-support
+spec:
+  selector: {app: order-support}
+  ports: [{name: http, port: 80, targetPort: http}]

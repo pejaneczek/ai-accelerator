@@ -38,6 +38,20 @@ MCP_SPEC = ConfigSpec(
         ),
         Setting("card.environment", [], "Environment assumptions: where the server runs, what must be mounted or reachable.", (list,)),
         Setting("card.failure_modes", [], "Failure modes of plugin tools and how each is reported (built-in ones are listed automatically).", (list,)),
+        # -- remote serving (transport: streamable-http) ---------------------------
+        Setting("http.host", "127.0.0.1", "Interface for streamable-http. The container image sets 0.0.0.0.", (str,)),
+        Setting("http.port", 8000, "Port for streamable-http. The MCP endpoint is /mcp; /healthz is unauthenticated.", (int,)),
+        Setting(
+            "http.auth_token", None,
+            "Bearer token MCP clients must send, by reference only (e.g. ${env:MCP_AUTH_TOKEN}). "
+            "The server refuses to start over HTTP without one unless http.allow_unauthenticated is true.",
+            (str,),
+        ),
+        Setting("http.allow_unauthenticated", False, "Serve HTTP without a token. Only for local development.", (bool,)),
+        Setting("http.allowed_hosts", None,
+                "Host header values to accept, e.g. ['docs-mcp.internal:8000', 'docs-mcp:*'] (DNS-rebinding protection). "
+                "Null accepts any Host; put the server behind your ingress.", (list,)),
+        Setting("http.stateless", True, "Stateless HTTP sessions, so any replica can answer any request (no sticky sessions).", (bool,)),
         *audit_settings(),
     ],
 )

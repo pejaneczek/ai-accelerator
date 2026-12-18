@@ -1,0 +1,11 @@
+# kubectl apply -k deploy/kubernetes
+# Non-secret settings come from deploy/env/production.env (the file the promotion workflow edits).
+# Create the secrets first - see deploy/README.md.
+namespace: ai-assets
+resources:
+  - namespace.yaml
+  - order-support.yaml
+  - team-docs.yaml
+configMapGenerator:
+  - name: accelerator-env
+    envs: [../env/production.env]

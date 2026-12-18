@@ -31,6 +31,10 @@ card:
     - Runs as a local stdio process launched by the MCP client.
   failure_modes: []
 
+# http:                              # used when transport is streamable-http (the container image)
+#   auth_token: ${env:MY_DOCS_MCP_TOKEN}
+
 audit:
+  # sink: file                       # stdout in containers
   # path: audit/audit.jsonl
   identity: null                     # set to the service account this server runs as
