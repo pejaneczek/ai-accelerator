@@ -9,6 +9,7 @@ Read-only access to the platform team's runbooks and policies. Search before rea
 - request_doc_review needs REVIEW_API_TOKEN and network access to the review service.
 
 Transport: `stdio`.
+The container image switches to streamable-http; see `deploy/`.
 
 ## Scope boundaries
 

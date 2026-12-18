@@ -8,9 +8,10 @@ load time:
     ${file:path}            contents of a file (stripped), e.g. a mounted secret;
                             relative paths resolve against the config file
 
-References work in any string setting. Under a ``credentials`` mapping they are
-mandatory (literal values are rejected) and every resolved value is registered
-for redaction, so it never reaches an audit log or a generated doc.
+References work in any string setting. Under a ``credentials`` mapping, and for
+any setting named ``auth_token``, they are mandatory (literal values are
+rejected) and every resolved value is registered for redaction, so it never
+reaches an audit log or a generated doc.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from typing import Any, Mapping
 
 REF = re.compile(r"\$\{(env|file):([^}]+?)(?::-([^}]*))?\}")
 REDACTED = "[REDACTED]"
+SECRET_KEYS = {"credentials", "auth_token"}  # values under these keys must be references
 
 _secrets: set[str] = set()
 _lock = threading.Lock()
@@ -95,7 +97,7 @@ def resolve_refs(obj: Any, env: Mapping[str, str] | None = None, base_dir: str |
                 out[k] = v
                 continue
             p = f"{_path}.{k}" if _path else str(k)
-            out[k] = resolve_refs(v, env, base, _in_credentials or k == "credentials", p)
+            out[k] = resolve_refs(v, env, base, _in_credentials or k in SECRET_KEYS, p)
         return out
     if isinstance(obj, list):
         return [resolve_refs(v, env, base, _in_credentials, f"{_path}[{i}]") for i, v in enumerate(obj)]

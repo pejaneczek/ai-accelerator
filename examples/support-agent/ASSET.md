@@ -48,6 +48,11 @@ Resolved at load time; values are never stored in config, cards or audit logs.
 |---|---|
 | `refund_api_token` | `${env:NW_REFUND_API_TOKEN:-demo-refund-token}` |
 
+## Serving
+
+`accelerator agent serve` exposes `GET /healthz`, `GET /readyz` and `POST /v1/run` on port 8080. Callers authenticate with a bearer token: `${env:AGENT_SERVICE_TOKEN:-}`.
+Limits: 20000 input characters, 8 concurrent runs per process.
+
 ## Failure modes
 
 Handled by the loop for every agent:

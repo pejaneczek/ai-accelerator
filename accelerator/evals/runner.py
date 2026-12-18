@@ -145,6 +145,6 @@ def run_suite(suite: Suite, model: str | None = None, client: Any | None = None,
         cases=results,
         started_at=started,
         run_id=audit.run_id,
-        audit_log=str(audit.path) if audit.path else None,
+        audit_log=audit.destination,
         identity=audit.identity,
     )

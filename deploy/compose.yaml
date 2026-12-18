@@ -1,0 +1,34 @@
+# Local / staging run of the example agent and MCP server as containers.
+#
+#   export ANTHROPIC_API_KEY=...                    # for /v1/run calls
+#   export AGENT_SERVICE_TOKEN=$(openssl rand -hex 24) MCP_AUTH_TOKEN=$(openssl rand -hex 24)
+#   docker compose -f deploy/compose.yaml up --build
+#
+# Assets are mounted read-only; audit records go to `docker compose logs`.
+
+services:
+  order-support:
+    build: {context: .., dockerfile: Dockerfile}
+    image: ai-accelerator:local
+    command: ["agent", "serve", "/assets/agent.yaml"]
+    env_file: [env/staging.env]
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      AGENT_SERVICE_TOKEN: ${AGENT_SERVICE_TOKEN:?set AGENT_SERVICE_TOKEN}
+      NW_REFUND_API_TOKEN: ${NW_REFUND_API_TOKEN:-}
+    volumes: ["../examples/support-agent:/assets:ro"]
+    ports: ["8080:8080"]
+    read_only: true
+
+  team-docs:
+    image: ai-accelerator:local
+    depends_on: [order-support]       # shares the image built above
+    command: ["mcp", "serve", "/assets/server.yaml"]
+    env_file: [env/staging.env]
+    environment:
+      HEALTH_PORT: "8000"
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?set MCP_AUTH_TOKEN}
+      REVIEW_API_TOKEN: ${REVIEW_API_TOKEN:-}
+    volumes: ["../examples/docs-mcp:/assets:ro"]
+    ports: ["8000:8000"]
+    read_only: true

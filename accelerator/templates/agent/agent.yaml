@@ -37,7 +37,11 @@ card:                                # generated into ASSET.md by `accelerator c
   data_accessed: []
   eval_suite: ../my-agent-evals/suite.yaml
 
+# service:                           # `accelerator agent serve` / the container image
+#   auth_token: ${env:MY_AGENT_SERVICE_TOKEN}
+
 audit:
+  # sink: file                       # stdout in containers
   # path: audit/audit.jsonl
   identity: null                     # set to the service account this agent acts as
 

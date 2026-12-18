@@ -28,5 +28,9 @@ card:
     - request_doc_review on a missing document - refused with "no document at <path>".
     - Review service rejects the token - the tool errors; the client sees a generic error and the audit log records it.
 
+# Remote serving (the container image sets transport: streamable-http). Clients send this bearer token.
+http:
+  auth_token: ${env:MCP_AUTH_TOKEN:-}
+
 audit:
   identity: svc-team-docs-mcp

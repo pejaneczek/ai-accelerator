@@ -53,6 +53,18 @@ AGENT_SPEC = ConfigSpec(
         Setting("card.failure_modes", [], "Domain failure modes and how the agent handles each (the loop's built-in ones are listed automatically).", (list,)),
         Setting("card.data_accessed", [], "Data sources the agent reads or writes, so reviewers know what the audit trail will show.", (list,)),
         Setting("card.eval_suite", None, "Path to the suite.yaml that defines 'working' for this agent (relative to the config file).", (str,)),
+        # -- serving (`accelerator agent serve`) --------------------------------
+        Setting("service.host", "127.0.0.1", "Interface the HTTP service binds to. The container image sets 0.0.0.0.", (str,)),
+        Setting("service.port", 8080, "HTTP port.", (int,)),
+        Setting(
+            "service.auth_token", None,
+            "Bearer token callers must send, by reference only (e.g. ${env:AGENT_SERVICE_TOKEN}). "
+            "The service refuses to start without one unless service.allow_unauthenticated is true.",
+            (str,),
+        ),
+        Setting("service.allow_unauthenticated", False, "Serve without a token. Only for local development.", (bool,)),
+        Setting("service.max_input_chars", 20000, "Longest user input accepted; longer requests get HTTP 413.", (int,)),
+        Setting("service.max_concurrency", 8, "Runs in flight per process; extra requests get HTTP 429 with Retry-After.", (int,)),
         *audit_settings(),
     ],
 )

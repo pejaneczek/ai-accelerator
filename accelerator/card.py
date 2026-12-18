@@ -55,9 +55,11 @@ def _audit_section(raw: Mapping[str, Any], data_accessed: list[str] | None = Non
     if not a["enabled"]:
         return lines + ["**Audit logging is disabled** (`audit.enabled: false`).", ""]
     identity = a["identity"] or "the OS user and host running the process (set `audit.identity` for a service account)"
+    where = f"`{a['path']}` (relative to the config file)" if a["sink"] == "file" else \
+        f"{a['sink']} as JSON lines, for the platform's log collector"
     lines += [
         f"- **Identity acted under:** {identity}",
-        f"- **Action log:** `{a['path']}` (relative to the config file)",
+        f"- **Action log:** {where}",
         f"- **Record format:** {AUDIT_FIELDS}",
     ]
     if data_accessed is not None:
@@ -93,6 +95,14 @@ def agent_card(path: str | Path) -> str:
               "- **Paths:** " + (", ".join(f"`{k}` → `{v}`" for k, v in raw["scope"]["paths"].items()) or "_none_"),
               "- **Params:** " + (", ".join(f"`{k}` = {_code(v)}" for k, v in raw["scope"]["params"].items()) or "_none_"), "",
               *_credentials_section(raw["credentials"]),
+              "## Serving", "",
+              f"`accelerator agent serve` exposes `GET /healthz`, `GET /readyz` and `POST /v1/run` on port "
+              f"{raw['service']['port']}. " + (
+                  f"Callers authenticate with a bearer token: `{raw['service']['auth_token']}`."
+                  if raw["service"]["auth_token"] else
+                  ("**Unauthenticated** (development only)." if raw["service"]["allow_unauthenticated"]
+                   else "**No `service.auth_token` set**, so the service refuses to start.")),
+              f"Limits: {raw['service']['max_input_chars']} input characters, {raw['service']['max_concurrency']} concurrent runs per process.", "",
               "## Failure modes", "", "Handled by the loop for every agent:", "", *_bullets(HANDLED_FAILURES), "",
               "Specific to this agent:", "", *_bullets(c["failure_modes"]), "",
               "## Eval that defines working", ""]
@@ -136,7 +146,12 @@ def mcp_card(path: str | Path) -> str:
     tools_md = tool_docs_markdown(load_server(path)).split("\n", 2)[2]  # drop the H1
     lines = [f"# MCP server: {raw['name']}", "", raw["instructions"], "",
              "## Environment assumptions", "", *_bullets(c["environment"]), "",
-             f"Transport: `{raw['transport']}`.", "",
+             f"Transport: `{raw['transport']}`." + (
+                 "" if raw["transport"] == "stdio" else
+                 f" HTTP on port {raw['http']['port']} at `/mcp`, "
+                 + (f"bearer token `{raw['http']['auth_token']}`" if raw["http"]["auth_token"] else "**no token configured**")
+                 + f", {'stateless' if raw['http']['stateless'] else 'stateful'} sessions."),
+             "The container image switches to streamable-http; see `deploy/`.", "",
              "## Scope boundaries", "", "Set by the installing team. Tools cannot reach anything outside these.", "",
              "| Root | Directory |", "|---|---|", *[f"| `{k}` | `{v}` |" for k, v in s["roots"].items()], "",
              *_kv_table({"scope.allow_write": s["allow_write"], "scope.allowed_extensions": s["allowed_extensions"],

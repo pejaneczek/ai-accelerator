@@ -41,6 +41,10 @@ card:
     - Refund API - POST /refunds when a refund request is opened
   eval_suite: ../support-agent-evals/suite.yaml
 
+# `accelerator agent serve` (and the container image) - callers send this bearer token.
+service:
+  auth_token: ${env:AGENT_SERVICE_TOKEN:-}
+
 audit:
   identity: svc-order-support        # the service account this agent acts as
 

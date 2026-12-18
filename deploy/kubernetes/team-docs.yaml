@@ -1,0 +1,50 @@
+# The docs MCP server over streamable HTTP (/mcp), for MCP clients inside the network.
+# Image: deploy/Dockerfile.asset built with ASSET_DIR=examples/docs-mcp.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: team-docs
+  labels: {app: team-docs}
+spec:
+  replicas: 2                                              # http.stateless: any replica can answer
+  selector:
+    matchLabels: {app: team-docs}
+  template:
+    metadata:
+      labels: {app: team-docs}
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: mcp
+          image: registry.example.com/team-docs:1.0.0      # replace with your registry and version
+          args: ["mcp", "serve", "/assets/server.yaml"]
+          ports: [{name: http, containerPort: 8000}]
+          env:
+            - {name: HEALTH_PORT, value: "8000"}
+          envFrom:
+            - configMapRef: {name: accelerator-env}
+            - secretRef: {name: team-docs-secrets}          # MCP_AUTH_TOKEN, REVIEW_API_TOKEN
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 20
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: team-docs
+spec:
+  selector: {app: team-docs}
+  ports: [{name: http, port: 8000, targetPort: http}]
