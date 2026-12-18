@@ -13,3 +13,6 @@ runs/
 .idea/
 .vscode/
 .DS_Store
+
+# audit logs (contain run data); keep them in durable storage, not git
+audit/

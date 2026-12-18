@@ -12,3 +12,21 @@ scope:
     handbook: ./data
   allowed_extensions: [".md"]
   max_results: 25
+
+tools:
+  plugins: [plugins.py:register]     # adds request_doc_review
+
+credentials:
+  review_api_token: ${env:REVIEW_API_TOKEN:-demo-review-token}
+
+card:
+  environment:
+    - The handbook directory is mounted read-only at the path in scope.roots.handbook.
+    - Runs as a local stdio process launched by the MCP client (Claude Code, Claude Desktop).
+    - request_doc_review needs REVIEW_API_TOKEN and network access to the review service.
+  failure_modes:
+    - request_doc_review on a missing document - refused with "no document at <path>".
+    - Review service rejects the token - the tool errors; the client sees a generic error and the audit log records it.
+
+audit:
+  identity: svc-team-docs-mcp

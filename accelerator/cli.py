@@ -56,16 +56,37 @@ def cmd_config_docs(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_card(a: argparse.Namespace) -> int:
+    from accelerator.card import card_for
+    from accelerator.validate import detect
+
+    assets = detect(Path(a.path))
+    if not assets:
+        print(f"error: no asset found at {a.path}", file=sys.stderr)
+        return 1
+    for kind, file in assets:
+        md = card_for(kind, file)
+        if a.stdout:
+            print(md)
+        else:
+            out = file.parent / "ASSET.md"
+            out.write_text(md + "\n", encoding="utf-8")
+            print(f"wrote {out}")
+    return 0
+
+
 def cmd_agent_run(a: argparse.Namespace) -> int:
     from accelerator.agent import Agent
 
-    result = Agent.from_file(a.config, model=a.model).run(a.input)
+    agent = Agent.from_file(a.config, model=a.model)
+    result = agent.run(a.input, on_behalf_of=a.on_behalf_of)
     if a.json:
-        print(json.dumps({"text": result.text, "stop_reason": result.stop_reason, "turns": result.turns,
+        print(json.dumps({"text": result.text, "stop_reason": result.stop_reason, "turns": result.turns, "run_id": result.run_id,
                           "tool_calls": [c.__dict__ for c in result.tool_calls], "usage": result.usage}, indent=2))
     else:
         print(result.text)
-        print(f"\n[{result.stop_reason} after {result.turns} turn(s), {len(result.tool_calls)} tool call(s)]", file=sys.stderr)
+        print(f"\n[{result.stop_reason} after {result.turns} turn(s), {len(result.tool_calls)} tool call(s); "
+              f"run {result.run_id}, audit: {agent.audit.path or 'disabled'}]", file=sys.stderr)
     return 0
 
 
@@ -109,10 +130,10 @@ def cmd_eval_run(a: argparse.Namespace) -> int:
     from accelerator.evals import load_suite, run_suite
 
     suite = load_suite(a.suite)
-    report = run_suite(suite, model=a.model)
+    report = run_suite(suite, model=a.model, on_behalf_of=a.on_behalf_of)
     path = report.save(a.out or _default_report_path(suite, report.model))
     _print_report(report)
-    print(f"report: {path}")
+    print(f"report: {path}\naudit:  {report.audit_log or 'disabled'} (run {report.run_id})")
     return 0
 
 
@@ -164,6 +185,11 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("path", help="asset directory or its agent.yaml / server.yaml / suite.yaml")
     s.set_defaults(func=cmd_validate)
 
+    s = sub.add_parser("card", help="generate ASSET.md: parameters, docs and audit bundle for an asset")
+    s.add_argument("path", help="asset directory or its config file")
+    s.add_argument("--stdout", action="store_true", help="print instead of writing ASSET.md")
+    s.set_defaults(func=cmd_card)
+
     s = sub.add_parser("config-docs", help="print every setting of an asset type with its default")
     s.add_argument("kind", choices=list(TEMPLATES))
     s.set_defaults(func=cmd_config_docs)
@@ -174,6 +200,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("input")
     s.add_argument("--model", help="override the configured model")
     s.add_argument("--json", action="store_true")
+    s.add_argument("--on-behalf-of", help="end user or ticket this run serves; recorded in the audit log")
     s.set_defaults(func=cmd_agent_run)
 
     mcp = sub.add_parser("mcp", help="MCP Server Package commands").add_subparsers(dest="sub", required=True)
@@ -190,6 +217,7 @@ def build_parser() -> argparse.ArgumentParser:
     s.add_argument("suite")
     s.add_argument("--model", help="model to evaluate (defaults to the agent config's model)")
     s.add_argument("--out")
+    s.add_argument("--on-behalf-of", help="who requested this run (e.g. a release ticket); recorded in the audit log")
     s.set_defaults(func=cmd_eval_run)
     s = ev.add_parser("pin", help="pin the baseline score the gate compares against")
     s.add_argument("suite")

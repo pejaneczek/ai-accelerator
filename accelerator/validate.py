@@ -40,18 +40,47 @@ def validate_agent(path: Path) -> list[Finding]:
     if unused:
         out.append(Finding("warning", f"variables not used by the template: {sorted(unused)}"))
     tools = build_tools(cfg["tools"], cfg["_base_dir"])
+    allowed = cfg["scope"]["allowed_tools"]
+    if allowed is not None and set(allowed) - set(tools):
+        out.append(Finding("error", f"scope.allowed_tools names unconfigured tools: {sorted(set(allowed) - set(tools))}"))
+    for name, p in cfg["scope"]["paths"].items():
+        if not resolve_path(cfg, p).exists():
+            out.append(Finding("warning", f"scope.paths.{name} does not exist: {resolve_path(cfg, p)}"))
+    out += _card_findings(cfg, required=("environment", "expected_inputs", "eval_suite"))
+    if cfg["card"]["eval_suite"] and not resolve_path(cfg, cfg["card"]["eval_suite"]).is_file():
+        out.append(Finding("warning", f"card.eval_suite not found: {resolve_path(cfg, cfg['card']['eval_suite'])}"))
+    out += _audit_findings(cfg)
     if cfg["fallbacks"] and cfg["model"] not in FALLBACK_MODELS:
         out.append(Finding("warning", f"model {cfg['model']} has no server-side fallback; 'fallbacks' will not be sent"))
     out.append(Finding("ok", f"agent '{cfg['name']}' on {cfg['model']} with {len(tools)} tool(s)"))
     return out
 
 
-def validate_mcp(path: Path) -> list[Finding]:
-    from accelerator.mcp.server import load_server, undocumented_inputs
+def _card_findings(cfg, required: tuple[str, ...]) -> list[Finding]:
+    return [Finding("error", f"card.{k} is empty: document it so another team knows how to run this asset")
+            for k in required if not cfg["card"].get(k)]
 
-    server = load_server(path)
+
+def _audit_findings(cfg) -> list[Finding]:
+    out = []
+    if not cfg["audit"]["enabled"]:
+        out.append(Finding("warning", "audit.enabled is false: this asset leaves no action log"))
+    elif not cfg["audit"]["identity"]:
+        out.append(Finding("warning", "audit.identity is not set: records will name the OS user running the process"))
+    return out
+
+
+def validate_mcp(path: Path) -> list[Finding]:
+    from accelerator.config import load_config
+    from accelerator.mcp.server import build_server, undocumented_inputs
+    from accelerator.mcp.spec import MCP_SPEC
+
+    cfg = load_config(MCP_SPEC, path)
+    server = build_server(cfg)
     missing = undocumented_inputs(server)
     out = [Finding("error", f"tool inputs without descriptions: {missing}")] if missing else []
+    out += _card_findings(cfg, required=("environment",))
+    out += _audit_findings(cfg)
     out.append(Finding("ok", f"MCP server '{server.name}' builds from config"))
     return out
 
@@ -69,6 +98,9 @@ def validate_eval(path: Path) -> list[Finding]:
         out.append(Finding("warning", "no pinned baseline yet: run `accelerator eval pin` before using the gate"))
     elif baseline["suite_hash"] != suite.hash:
         out.append(Finding("error", "pinned baseline is stale (dataset, rubric or judge changed); re-pin it"))
+    if not suite.config["card"]["score_meaning"]:
+        out.append(Finding("warning", "card.score_meaning is empty: say what a score means for this asset"))
+    out += _audit_findings(suite.config)
     out.append(Finding("ok", f"suite '{suite.name}': {len(suite.cases)} cases, {len(suite.criteria)} rubric criteria, hash {suite.hash}"))
     return out
 

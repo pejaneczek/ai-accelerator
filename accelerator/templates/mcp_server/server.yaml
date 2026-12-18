@@ -19,3 +19,18 @@ scope:
 
 # tools:
 #   enabled: [list_documents, read_document, search_documents]
+
+# tools:
+#   plugins: []                      # extra tools: ["plugins.py:register"]
+# credentials:                       # references only, for plugin tools
+#   api_token: ${env:MY_DOCS_API_TOKEN}
+
+card:
+  environment:
+    - The documents directory is available at the path in scope.roots.docs.
+    - Runs as a local stdio process launched by the MCP client.
+  failure_modes: []
+
+audit:
+  # path: audit/audit.jsonl
+  identity: null                     # set to the service account this server runs as

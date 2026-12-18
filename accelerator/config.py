@@ -163,10 +163,23 @@ def load_yaml(path: str | Path) -> dict[str, Any]:
     return data
 
 
-def load_config(spec: ConfigSpec, path: str | Path, env: Mapping[str, str] | None = None) -> dict[str, Any]:
-    """Load a YAML file and resolve it against ``spec``. Adds ``_base_dir``."""
+def load_config(spec: ConfigSpec, path: str | Path, env: Mapping[str, str] | None = None,
+                resolve_refs: bool = True) -> dict[str, Any]:
+    """Load a YAML file and resolve it against ``spec``. Adds ``_base_dir``.
+
+    With ``resolve_refs`` (the default) credential references such as
+    ``${env:NAME}`` are replaced by their values. Pass False to keep the
+    references, e.g. when generating documentation.
+    """
+    from accelerator.credentials import CredentialError, resolve_refs as _resolve
+
     path = Path(path).resolve()
     cfg = spec.resolve(load_yaml(path), env=env, source=str(path))
+    if resolve_refs:
+        try:
+            cfg = _resolve(cfg, env=env, base_dir=path.parent)
+        except CredentialError as e:
+            raise ConfigError(f"{path}: {e}") from e
     cfg["_base_dir"] = str(path.parent)
     cfg["_path"] = str(path)
     return cfg

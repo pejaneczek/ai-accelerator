@@ -9,8 +9,40 @@ system_prompt:
   template: prompts/system.md
   variables:
     shop_name: Northwind Outfitters
-    refund_window_days: 30
     escalation_contact: support@example.com
+
+# Per-customer scope: what this deployment may do and which data it reads.
+scope:
+  allowed_tools: [lookup_order, create_refund_request]   # e.g. drop create_refund_request for a read-only deployment
+  paths:
+    orders: ./data/orders.json
+  params:
+    refund_window_days: 30           # enforced by the tools, not just stated in the prompt
+
+# Secrets by reference only. The :- fallback keeps the demo runnable; production sets the variable.
+credentials:
+  refund_api_token: ${env:NW_REFUND_API_TOKEN:-demo-refund-token}
+
+card:
+  environment:
+    - Read access to the orders file at scope.paths.orders (production - the order service export).
+    - Network access to the refund API, authenticated with credentials.refund_api_token.
+    - Outbound HTTPS to the Claude API (ANTHROPIC_API_KEY or an `ant auth login` profile).
+  expected_inputs: >
+    A customer message in plain text about one order, usually including an order ID like NW-10001:
+    status questions and refund requests. Address changes, cancellations and anything unrelated to orders
+    are out of scope and get redirected to the escalation contact.
+  failure_modes:
+    - Unknown order ID - lookup_order errors; the agent asks the customer to check the ID.
+    - Refund outside the window or for an undelivered order - create_refund_request refuses even if the model asks; the agent explains the policy.
+    - Orders file missing or unreadable - tool error; the agent apologizes and points to the escalation contact.
+  data_accessed:
+    - orders.json, one record per lookup (recorded as orders.json#<order id>)
+    - Refund API - POST /refunds when a refund request is opened
+  eval_suite: ../support-agent-evals/suite.yaml
+
+audit:
+  identity: svc-order-support        # the service account this agent acts as
 
 tools:
   - name: lookup_order

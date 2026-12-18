@@ -19,3 +19,11 @@ gate:
   tolerance: 0.02                    # candidate may score this far below the pinned baseline
   # min_pass_rate: 0.8
   # max_regressed_cases: 0
+
+card:
+  score_meaning: >
+    Share of requests the agent handles correctly. Replace with what a score means for your users,
+    e.g. which score is good enough to ship.
+
+audit:
+  identity: null
