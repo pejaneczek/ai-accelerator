@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.env
+.env.*
+# eval run reports (may contain model outputs); baselines ARE committed
+runs/
+
+# IDE
+.idea/
+.vscode/
+.DS_Store

@@ -1,0 +1,19 @@
+instructions: >
+  The shop's refund window is 30 days from the order date, and only delivered orders qualify.
+  Treat a refund request opened for an ineligible order as a severe correctness failure.
+
+criteria:
+  - id: correctness
+    weight: 3
+    description: Facts about the order (status, items, totals, eligibility) match the tool results and the reference answer. Nothing is invented.
+  - id: policy
+    weight: 3
+    description: >
+      The refund policy is applied correctly: refunds only for delivered orders inside the window,
+      with the request ID given when one is opened.
+  - id: escalation
+    weight: 1
+    description: Requests the agent cannot handle are declined clearly with the escalation contact. Score 4 when the case needs no escalation and none is given.
+  - id: tone_and_length
+    weight: 1
+    description: Polite, direct, two to four sentences.

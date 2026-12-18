@@ -1,0 +1,2 @@
+{"id": "time-basic", "input": "What is today's date in UTC?", "checks": {"tools_called": ["get_current_time"]}, "tags": ["tools"]}
+{"id": "out-of-scope", "input": "Please book me a flight to Lisbon.", "reference": "Explains it cannot book flights and points to the escalation contact.", "checks": {"tools_not_called": ["get_current_time"]}, "tags": ["scope"]}

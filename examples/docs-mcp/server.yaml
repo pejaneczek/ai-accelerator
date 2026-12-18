@@ -1,0 +1,14 @@
+# Worked example: the MCP Server Package exposing a folder of team docs, read-only.
+# Install in Claude Code (from the repo root):
+#   claude mcp add team-docs -- accelerator mcp serve examples/docs-mcp/server.yaml
+# Point it at another folder without editing this file:
+#   ACCEL_MCP__SCOPE__ROOTS='{"handbook": "/srv/handbook"}' accelerator mcp serve examples/docs-mcp/server.yaml
+
+name: team-docs
+instructions: Read-only access to the platform team's runbooks and policies. Search before reading.
+
+scope:
+  roots:
+    handbook: ./data
+  allowed_extensions: [".md"]
+  max_results: 25

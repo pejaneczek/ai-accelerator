@@ -1,0 +1,21 @@
+# MCP Server Package config.
+# The installing team controls `scope`: which directories the tools can reach and what they may do there.
+# Every setting is listed with its default by `accelerator config-docs mcp-server`.
+# Override per environment without editing this file, e.g.:
+#   ACCEL_MCP__SCOPE__ROOTS='{"docs": "/srv/team-docs"}'
+#   ACCEL_MCP__SCOPE__ALLOW_WRITE=true
+
+name: my-docs
+instructions: Read-only access to this team's documentation.
+# transport: stdio                   # or streamable-http
+
+scope:
+  roots:
+    docs: ./data                     # tool paths look like "docs/guide.md"
+  # allow_write: false
+  # max_file_bytes: 200000
+  # allowed_extensions: [".md", ".txt", ".json", ".yaml", ".yml", ".csv"]
+  # max_results: 50
+
+# tools:
+#   enabled: [list_documents, read_document, search_documents]

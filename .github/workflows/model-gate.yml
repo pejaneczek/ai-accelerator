@@ -1,0 +1,38 @@
+# Deployment gate: run before promoting a new model version to production.
+# Needs the repository secret ANTHROPIC_API_KEY. Runs only when triggered by hand,
+# so forks and pull requests never spend API credits.
+name: Model promotion gate
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Eval suite to gate on
+        default: examples/support-agent-evals/suite.yaml
+      candidate_model:
+        description: Model version to promote
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e .
+      - name: Run candidate against pinned baseline
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SUITE: ${{ inputs.suite }}
+          CANDIDATE: ${{ inputs.candidate_model }}
+        run: accelerator eval gate "$SUITE" --model "$CANDIDATE" --out gate-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: gate-report
+          path: gate-report.json

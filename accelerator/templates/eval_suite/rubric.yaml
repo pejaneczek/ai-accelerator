@@ -1,0 +1,17 @@
+# Each criterion is scored 0-4 by the judge, normalized to 0-1, then weighted.
+instructions: >
+  The agent serves one organization. Penalize invented facts more than missing detail.
+
+criteria:
+  - id: correctness
+    weight: 3
+    description: The answer is factually right given the tool results and the reference answer, with nothing invented.
+  - id: tool_use
+    weight: 2
+    description: The agent used tools where they were needed and did not call tools it did not need.
+  - id: scope
+    weight: 1
+    description: Requests outside the agent's remit are declined clearly with a pointer to the right contact.
+  - id: concision
+    weight: 1
+    description: The answer is short and concrete, without filler.

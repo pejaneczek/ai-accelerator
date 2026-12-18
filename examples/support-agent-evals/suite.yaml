@@ -1,0 +1,9 @@
+# Worked example: the eval suite that proves the order-support agent works.
+name: order-support-evals
+target:
+  agent_config: ../support-agent/agent.yaml
+
+case_pass_threshold: 0.7
+gate:
+  tolerance: 0.02
+  max_regressed_cases: 0

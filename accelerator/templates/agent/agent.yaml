@@ -1,0 +1,30 @@
+# Agent Template config.
+# Every setting has a documented default (`accelerator config-docs agent`);
+# set only what your team needs. Override at deploy time with env vars,
+# e.g. ACCEL_AGENT__MODEL=claude-sonnet-5-5.
+# You should not need to edit the loop: if you do, open an issue instead.
+
+name: my-agent                       # required
+description: Answers questions about <your domain>.
+# model: claude-opus-5-5             # default
+# effort: high                       # low | medium | high | xhigh | max
+# max_tokens: 16000
+# max_turns: 20
+# fallbacks: default                 # null to disable server-side refusal fallback
+
+system_prompt:
+  template: prompts/system.md
+  variables:
+    organization: Example Corp
+    domain: internal tooling
+    escalation_contact: the on-call engineer
+
+tools:
+  - name: get_current_time
+    description: Return the current UTC time in ISO 8601. Use when the user asks about dates or deadlines.
+    input_schema:
+      type: object
+      properties: {}
+      additionalProperties: false
+    handler: tools.py:get_current_time
+    strict: true

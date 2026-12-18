@@ -1,0 +1,21 @@
+# Eval Suite config. The dataset and rubric ship together and are hashed together:
+# changing either one invalidates the pinned baseline until you re-pin it.
+# Every setting is listed with its default by `accelerator config-docs eval-suite`.
+
+name: my-agent-evals                 # required
+target:
+  agent_config: ../my-agent/agent.yaml   # required: the agent this suite proves works
+
+# dataset: dataset.jsonl
+# rubric: rubric.yaml
+# baseline: baseline.json
+# judge:
+#   model: claude-opus-5-5
+#   effort: high
+# case_pass_threshold: 0.7
+# concurrency: 4
+
+gate:
+  tolerance: 0.02                    # candidate may score this far below the pinned baseline
+  # min_pass_rate: 0.8
+  # max_regressed_cases: 0

@@ -1,0 +1,41 @@
+# Worked example: an order-support agent built from the Agent Template.
+# Everything domain-specific is below; the loop in accelerator/agent/loop.py is untouched.
+
+name: order-support
+description: Answers order-status and refund questions for a fictional online shop.
+effort: medium
+
+system_prompt:
+  template: prompts/system.md
+  variables:
+    shop_name: Northwind Outfitters
+    refund_window_days: 30
+    escalation_contact: support@example.com
+
+tools:
+  - name: lookup_order
+    description: >
+      Look up one order by its ID (format NW-12345). Returns status, items, total and order date,
+      or an error if the order does not exist.
+    input_schema:
+      type: object
+      properties:
+        order_id: {type: string, description: "Order ID, e.g. NW-10001"}
+      required: [order_id]
+      additionalProperties: false
+    handler: tools.py:lookup_order
+    strict: true
+
+  - name: create_refund_request
+    description: >
+      Open a refund request for a delivered order. Only call this after confirming the order exists,
+      is delivered, and is inside the refund window.
+    input_schema:
+      type: object
+      properties:
+        order_id: {type: string, description: "Order ID"}
+        reason: {type: string, description: "Customer's reason, in one sentence"}
+      required: [order_id, reason]
+      additionalProperties: false
+    handler: tools.py:create_refund_request
+    strict: true

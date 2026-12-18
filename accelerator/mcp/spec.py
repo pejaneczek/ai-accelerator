@@ -1,0 +1,27 @@
+"""MCP Server Package configuration: the installing team owns `scope`."""
+
+from accelerator.config import ConfigSpec, Setting
+
+MCP_SPEC = ConfigSpec(
+    asset="mcp-server",
+    env_prefix="ACCEL_MCP",
+    env_example="SCOPE__ROOTS='{\"docs\": \"/srv/docs\"}'",
+    settings=[
+        Setting("name", "accelerator-docs", "Server name shown to MCP clients.", (str,)),
+        Setting("instructions", "Read-only access to the documents this team has made available.",
+                "Instructions sent to the client describing what the server is for.", (str,)),
+        Setting("transport", "stdio", "How the server talks to clients.", (str,), choices=("stdio", "streamable-http")),
+        Setting(
+            "scope.roots", None,
+            "Mapping of root name -> directory the server may access, e.g. {docs: ./data}. Tool paths are "
+            "written '<root>/<relative path>'. Relative directories resolve against the config file.",
+            (dict,), required=True,
+        ),
+        Setting("scope.allow_write", False, "Expose write_document. Off by default; turning it on is the installing team's decision.", (bool,)),
+        Setting("scope.max_file_bytes", 200_000, "Largest file read_document returns or write_document accepts.", (int,)),
+        Setting("scope.allowed_extensions", [".md", ".txt", ".json", ".yaml", ".yml", ".csv"],
+                "File extensions the server will read or write. Everything else is invisible.", (list,)),
+        Setting("scope.max_results", 50, "Cap on items returned by list_documents and search_documents.", (int,)),
+        Setting("tools.enabled", None, "Subset of tool names to expose; null exposes every tool the scope allows.", (list,)),
+    ],
+)
