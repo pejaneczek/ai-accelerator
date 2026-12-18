@@ -1,5 +1,6 @@
-"""MCP Server Package configuration: the installing team owns `scope`."""
+"""MCP Server Package configuration: the installing team owns `scope` and `credentials`."""
 
+from accelerator.audit import audit_settings
 from accelerator.config import ConfigSpec, Setting
 
 MCP_SPEC = ConfigSpec(
@@ -7,7 +8,7 @@ MCP_SPEC = ConfigSpec(
     env_prefix="ACCEL_MCP",
     env_example="SCOPE__ROOTS='{\"docs\": \"/srv/docs\"}'",
     settings=[
-        Setting("name", "accelerator-docs", "Server name shown to MCP clients.", (str,)),
+        Setting("name", "accelerator-docs", "Server name shown to MCP clients and recorded in audit logs.", (str,)),
         Setting("instructions", "Read-only access to the documents this team has made available.",
                 "Instructions sent to the client describing what the server is for.", (str,)),
         Setting("transport", "stdio", "How the server talks to clients.", (str,), choices=("stdio", "streamable-http")),
@@ -22,6 +23,21 @@ MCP_SPEC = ConfigSpec(
         Setting("scope.allowed_extensions", [".md", ".txt", ".json", ".yaml", ".yml", ".csv"],
                 "File extensions the server will read or write. Everything else is invisible.", (list,)),
         Setting("scope.max_results", 50, "Cap on items returned by list_documents and search_documents.", (int,)),
-        Setting("tools.enabled", None, "Subset of tool names to expose; null exposes every tool the scope allows.", (list,)),
+        Setting("tools.enabled", None, "Subset of tool names to expose (built-in and plugin); null exposes every tool the scope allows.", (list,)),
+        Setting(
+            "tools.plugins", [],
+            "Extra tool modules: 'file.py:register' or 'package.module:register'. register(ctx) adds tools with "
+            "@ctx.tool and reads ctx.credentials / ctx.scope / ctx.audit.",
+            (list,),
+        ),
+        Setting(
+            "credentials", {},
+            "Secrets plugin tools need, by reference only: ${env:NAME}, ${env:NAME:-dev-default} or ${file:/run/secrets/x}. "
+            "Literal values are rejected; resolved values are redacted from audit logs.",
+            (dict,),
+        ),
+        Setting("card.environment", [], "Environment assumptions: where the server runs, what must be mounted or reachable.", (list,)),
+        Setting("card.failure_modes", [], "Failure modes of plugin tools and how each is reported (built-in ones are listed automatically).", (list,)),
+        *audit_settings(),
     ],
 )

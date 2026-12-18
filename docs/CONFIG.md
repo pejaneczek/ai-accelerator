@@ -4,7 +4,7 @@ Override any setting with an environment variable: `ACCEL_AGENT__<SECTION>__<KEY
 
 | Setting | Default | Description |
 |---|---|---|
-| `name` | **required** | Short identifier for the agent; used in logs and eval reports. |
+| `name` | **required** | Short identifier for the agent; used in logs, audit records and eval reports. |
 | `description` | `""` | One-line description of what the agent is for. |
 | `model` | `"claude-opus-5-5"` | Claude model ID the loop calls. Change it here (or via the eval gate), never in code. |
 | `effort` | `"high"` | Thinking depth / token spend (output_config.effort). Lower for simple routing agents. One of: low, medium, high, xhigh, max. |
@@ -14,6 +14,19 @@ Override any setting with an environment variable: `ACCEL_AGENT__<SECTION>__<KEY
 | `system_prompt.template` | `"prompts/system.md"` | Path (relative to the config file) of the system prompt template. Placeholders use {{name}}. |
 | `system_prompt.variables` | `{}` | Values substituted into the template's {{placeholders}}. Every placeholder must be set. |
 | `tools` | `[]` | Tool definitions: name, description, input_schema (JSON Schema), handler ('module:function' or 'file.py:function' relative to the config), optional strict (bool). |
+| `scope.allowed_tools` | `null` | Tools this deployment may use; null allows every configured tool. Others are hidden from the model and refused. |
+| `scope.paths` | `{}` | Named paths handlers use via ctx.path('<name>'), e.g. {orders: ./data/orders.json}. Relative to the config file. |
+| `scope.params` | `{}` | Per-customer values handlers read via ctx.params, e.g. limits or region codes. |
+| `credentials` | `{}` | Secrets handlers need, by reference only: ${env:NAME}, ${env:NAME:-dev-default} or ${file:/run/secrets/x}. Literal values are rejected; resolved values are redacted from audit logs. |
+| `card.environment` | `[]` | Environment assumptions: network access, services, permissions the agent needs to work. |
+| `card.expected_inputs` | `""` | What users are expected to send the agent, and what is out of scope. |
+| `card.failure_modes` | `[]` | Domain failure modes and how the agent handles each (the loop's built-in ones are listed automatically). |
+| `card.data_accessed` | `[]` | Data sources the agent reads or writes, so reviewers know what the audit trail will show. |
+| `card.eval_suite` | `null` | Path to the suite.yaml that defines 'working' for this agent (relative to the config file). |
+| `audit.enabled` | `true` | Write an audit trail (identity, data touched, actions) as JSON lines. |
+| `audit.path` | `"audit/audit.jsonl"` | Audit log file, relative to the config file. Point it at durable storage in production. |
+| `audit.identity` | `null` | Identity the asset acts under, e.g. a service account name. Null records the OS user and host running the process. |
+| `audit.max_detail_chars` | `2000` | Truncate logged inputs/outputs to this many characters per field. |
 
 
 # `mcp-server` configuration
@@ -22,7 +35,7 @@ Override any setting with an environment variable: `ACCEL_MCP__<SECTION>__<KEY>`
 
 | Setting | Default | Description |
 |---|---|---|
-| `name` | `"accelerator-docs"` | Server name shown to MCP clients. |
+| `name` | `"accelerator-docs"` | Server name shown to MCP clients and recorded in audit logs. |
 | `instructions` | `"Read-only access to the documents this team has made available."` | Instructions sent to the client describing what the server is for. |
 | `transport` | `"stdio"` | How the server talks to clients. One of: stdio, streamable-http. |
 | `scope.roots` | **required** | Mapping of root name -> directory the server may access, e.g. {docs: ./data}. Tool paths are written '<root>/<relative path>'. Relative directories resolve against the config file. |
@@ -30,7 +43,15 @@ Override any setting with an environment variable: `ACCEL_MCP__<SECTION>__<KEY>`
 | `scope.max_file_bytes` | `200000` | Largest file read_document returns or write_document accepts. |
 | `scope.allowed_extensions` | `[".md", ".txt", ".json", ".yaml", ".yml", ".csv"]` | File extensions the server will read or write. Everything else is invisible. |
 | `scope.max_results` | `50` | Cap on items returned by list_documents and search_documents. |
-| `tools.enabled` | `null` | Subset of tool names to expose; null exposes every tool the scope allows. |
+| `tools.enabled` | `null` | Subset of tool names to expose (built-in and plugin); null exposes every tool the scope allows. |
+| `tools.plugins` | `[]` | Extra tool modules: 'file.py:register' or 'package.module:register'. register(ctx) adds tools with @ctx.tool and reads ctx.credentials / ctx.scope / ctx.audit. |
+| `credentials` | `{}` | Secrets plugin tools need, by reference only: ${env:NAME}, ${env:NAME:-dev-default} or ${file:/run/secrets/x}. Literal values are rejected; resolved values are redacted from audit logs. |
+| `card.environment` | `[]` | Environment assumptions: where the server runs, what must be mounted or reachable. |
+| `card.failure_modes` | `[]` | Failure modes of plugin tools and how each is reported (built-in ones are listed automatically). |
+| `audit.enabled` | `true` | Write an audit trail (identity, data touched, actions) as JSON lines. |
+| `audit.path` | `"audit/audit.jsonl"` | Audit log file, relative to the config file. Point it at durable storage in production. |
+| `audit.identity` | `null` | Identity the asset acts under, e.g. a service account name. Null records the OS user and host running the process. |
+| `audit.max_detail_chars` | `2000` | Truncate logged inputs/outputs to this many characters per field. |
 
 
 # `eval-suite` configuration
@@ -51,5 +72,10 @@ Override any setting with an environment variable: `ACCEL_EVAL__<SECTION>__<KEY>
 | `gate.tolerance` | `0.02` | The candidate may score at most this far below the pinned baseline score and still pass. |
 | `gate.min_pass_rate` | `null` | Optional absolute floor on the fraction of passing cases (0-1). |
 | `gate.max_regressed_cases` | `null` | Optional cap on cases that passed at baseline and fail with the candidate. |
+| `card.score_meaning` | `""` | What a score means for this asset in plain words, e.g. 'below 0.8 customers get wrong refund decisions'. The generic scoring rules are added to the card automatically. |
+| `audit.enabled` | `true` | Write an audit trail (identity, data touched, actions) as JSON lines. |
+| `audit.path` | `"audit/audit.jsonl"` | Audit log file, relative to the config file. Point it at durable storage in production. |
+| `audit.identity` | `null` | Identity the asset acts under, e.g. a service account name. Null records the OS user and host running the process. |
+| `audit.max_detail_chars` | `2000` | Truncate logged inputs/outputs to this many characters per field. |
 
 

@@ -54,9 +54,24 @@ def judge_response(scores: dict[str, int]) -> SimpleNamespace:
     return resp(SimpleNamespace(type="thinking", thinking=""), text(json.dumps(body)))
 
 
-@pytest.fixture
-def no_accel_env(monkeypatch):
+@pytest.fixture(autouse=True)
+def isolated_env(monkeypatch, tmp_path):
+    """Clear ACCEL_* overrides and send every audit log to a temp file, never into the repo."""
     import os
     for k in list(os.environ):
-        if k.startswith("ACCEL_"):
+        if k.startswith("ACCEL_") or k in ("NW_REFUND_API_TOKEN", "REVIEW_API_TOKEN"):
             monkeypatch.delenv(k)
+    audit = tmp_path / "audit" / "audit.jsonl"
+    for prefix in ("ACCEL_AGENT", "ACCEL_MCP", "ACCEL_EVAL"):
+        monkeypatch.setenv(f"{prefix}__AUDIT__PATH", str(audit))
+    return audit
+
+
+@pytest.fixture
+def audit_file(isolated_env):
+    return isolated_env
+
+
+@pytest.fixture
+def no_accel_env(isolated_env):
+    return isolated_env

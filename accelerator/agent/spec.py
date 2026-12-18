@@ -1,5 +1,6 @@
 """Agent Template configuration: every domain-specific value lives here, not in the loop."""
 
+from accelerator.audit import audit_settings
 from accelerator.config import ConfigSpec, Setting
 
 DEFAULT_MODEL = "claude-opus-5-5"
@@ -12,7 +13,7 @@ AGENT_SPEC = ConfigSpec(
     env_prefix="ACCEL_AGENT",
     env_example="MODEL=claude-sonnet-5-5",
     settings=[
-        Setting("name", None, "Short identifier for the agent; used in logs and eval reports.", (str,), required=True),
+        Setting("name", None, "Short identifier for the agent; used in logs, audit records and eval reports.", (str,), required=True),
         Setting("description", "", "One-line description of what the agent is for.", (str,)),
         Setting("model", DEFAULT_MODEL, "Claude model ID the loop calls. Change it here (or via the eval gate), never in code.", (str,)),
         Setting(
@@ -36,5 +37,22 @@ AGENT_SPEC = ConfigSpec(
             "'file.py:function' relative to the config), optional strict (bool).",
             (list,),
         ),
+        # -- per-customer scope -------------------------------------------------
+        Setting("scope.allowed_tools", None, "Tools this deployment may use; null allows every configured tool. Others are hidden from the model and refused.", (list,)),
+        Setting("scope.paths", {}, "Named paths handlers use via ctx.path('<name>'), e.g. {orders: ./data/orders.json}. Relative to the config file.", (dict,)),
+        Setting("scope.params", {}, "Per-customer values handlers read via ctx.params, e.g. limits or region codes.", (dict,)),
+        Setting(
+            "credentials", {},
+            "Secrets handlers need, by reference only: ${env:NAME}, ${env:NAME:-dev-default} or ${file:/run/secrets/x}. "
+            "Literal values are rejected; resolved values are redacted from audit logs.",
+            (dict,),
+        ),
+        # -- asset card (documentation) -----------------------------------------
+        Setting("card.environment", [], "Environment assumptions: network access, services, permissions the agent needs to work.", (list,)),
+        Setting("card.expected_inputs", "", "What users are expected to send the agent, and what is out of scope.", (str,)),
+        Setting("card.failure_modes", [], "Domain failure modes and how the agent handles each (the loop's built-in ones are listed automatically).", (list,)),
+        Setting("card.data_accessed", [], "Data sources the agent reads or writes, so reviewers know what the audit trail will show.", (list,)),
+        Setting("card.eval_suite", None, "Path to the suite.yaml that defines 'working' for this agent (relative to the config file).", (str,)),
+        *audit_settings(),
     ],
 )

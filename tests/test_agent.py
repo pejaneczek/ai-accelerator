@@ -16,7 +16,7 @@ def make(script, **kw):
 def test_system_prompt_is_rendered_from_config_variables(no_accel_env):
     agent, _ = make([])
     assert "Northwind Outfitters" in agent.system_prompt
-    assert "30 days" in agent.system_prompt
+    assert "support@example.com" in agent.system_prompt
     assert "{{" not in agent.system_prompt
 
 
@@ -79,7 +79,7 @@ def test_tool_errors_and_bad_input_are_returned_to_the_model(no_accel_env):
     assert all(r["is_error"] for r in results)
     assert "no order with ID" in results[0]["content"]
     assert "invalid input" in results[1]["content"]
-    assert "unknown tool" in results[2]["content"]
+    assert "not available in this deployment" in results[2]["content"]
 
 
 def test_max_turns_cap(no_accel_env, monkeypatch):

@@ -13,6 +13,7 @@ from typing import Any
 import anthropic
 
 from accelerator.agent import Agent, AgentResult
+from accelerator.audit import AuditLog
 from accelerator.evals.judge import grade
 from accelerator.evals.suite import Case, Suite
 
@@ -41,6 +42,9 @@ class RunReport:
     pass_rate: float
     cases: list[CaseResult]
     started_at: str
+    run_id: str = ""
+    audit_log: str | None = None
+    identity: dict[str, Any] = field(default_factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -78,10 +82,21 @@ def run_checks(case: Case, result: AgentResult) -> list[str]:
     return failed
 
 
-def run_case(agent: Agent, suite: Suite, case: Case, judge_client: Any) -> CaseResult:
+def run_case(agent: Agent, suite: Suite, case: Case, judge_client: Any, audit: AuditLog | None = None) -> CaseResult:
+    audit = audit or AuditLog(None, "eval-suite", suite.name, {})
+    with audit.action("eval.case", {"case": case.id}) as act:
+        act.touch(f"{suite.config['dataset']}#{case.id}")
+        res = _run_case(agent, suite, case, judge_client, audit.run_id)
+        act.detail.update({"score": res.score, "passed": res.passed, "checks_failed": res.checks_failed,
+                           "criteria": res.criteria, "error": res.error})
+        act.outcome = "pass" if res.passed else "fail"
+        return res
+
+
+def _run_case(agent: Agent, suite: Suite, case: Case, judge_client: Any, run_id: str) -> CaseResult:
     threshold = suite.config["case_pass_threshold"]
     try:
-        result = agent.run(case.input)
+        result = agent.run(case.input, run_id=run_id)
     except anthropic.APIError as e:
         log.error("case %s: agent call failed: %s", case.id, e)
         return CaseResult(case.id, 0.0, False, error=f"agent error: {type(e).__name__}: {e}")
@@ -99,21 +114,37 @@ def run_case(agent: Agent, suite: Suite, case: Case, judge_client: Any) -> CaseR
                       result.stop_reason, checks_failed, g.criteria, g.error)
 
 
-def run_suite(suite: Suite, model: str | None = None, client: Any | None = None, judge_client: Any | None = None) -> RunReport:
+def run_suite(suite: Suite, model: str | None = None, client: Any | None = None, judge_client: Any | None = None,
+              on_behalf_of: str | None = None) -> RunReport:
+    """Run every case. The eval's audit log receives the agent's records too, under one run_id."""
     client = client or anthropic.Anthropic()
-    agent = Agent.from_file(suite.agent_config_path, client=client, model=model)
+    audit = AuditLog.from_config(suite.config, asset="eval-suite", on_behalf_of=on_behalf_of)
+    from accelerator.agent.spec import AGENT_SPEC
+    from accelerator.config import load_config
+
+    agent_cfg = load_config(AGENT_SPEC, suite.agent_config_path)
+    agent = Agent(agent_cfg, client=client, model=model, audit=audit.child("agent", agent_cfg["name"]))
     judge_client = judge_client or client
     started = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    audit.record("eval.run_start", data=[suite.config["dataset"], suite.config["rubric"]],
+                 detail={"model": agent.model, "judge_model": suite.config["judge"]["model"],
+                         "suite_hash": suite.hash, "cases": len(suite.cases)})
     with ThreadPoolExecutor(max_workers=max(1, suite.config["concurrency"])) as pool:
-        results = list(pool.map(lambda c: run_case(agent, suite, c, judge_client), suite.cases))
+        results = list(pool.map(lambda c: run_case(agent, suite, c, judge_client, audit), suite.cases))
     n = len(results)
+    score = round(sum(r.score for r in results) / n, 4)
+    pass_rate = round(sum(r.passed for r in results) / n, 4)
+    audit.record("eval.run_end", detail={"model": agent.model, "score": score, "pass_rate": pass_rate})
     return RunReport(
         suite=suite.name,
         suite_hash=suite.hash,
         model=agent.model,
         judge_model=suite.config["judge"]["model"],
-        score=round(sum(r.score for r in results) / n, 4),
-        pass_rate=round(sum(r.passed for r in results) / n, 4),
+        score=score,
+        pass_rate=pass_rate,
         cases=results,
         started_at=started,
+        run_id=audit.run_id,
+        audit_log=str(audit.path) if audit.path else None,
+        identity=audit.identity,
     )

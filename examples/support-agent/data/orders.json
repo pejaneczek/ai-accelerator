@@ -1,0 +1,5 @@
+{
+  "NW-10001": {"status": "delivered", "items": ["Trail jacket"], "total": "89.00 EUR", "ordered": "2026-11-19"},
+  "NW-10002": {"status": "shipped", "items": ["Wool socks x3"], "total": "24.00 EUR", "ordered": "2026-11-28"},
+  "NW-10003": {"status": "delivered", "items": ["Tent, 2-person"], "total": "240.00 EUR", "ordered": "2026-10-07"}
+}

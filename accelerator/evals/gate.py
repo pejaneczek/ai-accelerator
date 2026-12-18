@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from accelerator import __version__
+from accelerator.audit import AuditLog
 from accelerator.evals.runner import RunReport
 from accelerator.evals.suite import Suite
 
@@ -59,6 +60,10 @@ def pin_baseline(suite: Suite, report: RunReport, note: str = "") -> dict[str, A
         "note": note,
     }
     suite.baseline_path.write_text(json.dumps(baseline, indent=2) + "\n", encoding="utf-8")
+    AuditLog.from_config(suite.config, asset="eval-suite", run_id=report.run_id or None).record(
+        "eval.pin", data=[suite.config["baseline"]],
+        detail={"model": report.model, "score": report.score, "suite_hash": suite.hash, "note": note},
+    )
     return baseline
 
 
@@ -68,6 +73,17 @@ def load_baseline(suite: Suite) -> dict[str, Any] | None:
 
 
 def evaluate_gate(suite: Suite, report: RunReport, baseline: dict[str, Any] | None) -> GateResult:
+    res = _evaluate_gate(suite, report, baseline)
+    AuditLog.from_config(suite.config, asset="eval-suite", run_id=report.run_id or None).record(
+        "eval.gate", data=[suite.config["baseline"]], outcome="pass" if res.passed else "fail",
+        detail={"candidate_model": res.candidate_model, "candidate_score": res.candidate_score,
+                "baseline_model": res.baseline_model, "baseline_score": res.baseline_score,
+                "reasons": res.reasons, "regressed_cases": res.regressed_cases},
+    )
+    return res
+
+
+def _evaluate_gate(suite: Suite, report: RunReport, baseline: dict[str, Any] | None) -> GateResult:
     g = suite.config["gate"]
     res = GateResult(True, report.model, None, report.score, None)
     if baseline is None:

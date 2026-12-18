@@ -1,5 +1,6 @@
 """Eval Suite configuration."""
 
+from accelerator.audit import audit_settings
 from accelerator.config import ConfigSpec, Setting
 
 EVAL_SPEC = ConfigSpec(
@@ -19,5 +20,12 @@ EVAL_SPEC = ConfigSpec(
         Setting("gate.tolerance", 0.02, "The candidate may score at most this far below the pinned baseline score and still pass.", (int, float)),
         Setting("gate.min_pass_rate", None, "Optional absolute floor on the fraction of passing cases (0-1).", (int, float)),
         Setting("gate.max_regressed_cases", None, "Optional cap on cases that passed at baseline and fail with the candidate.", (int,)),
+        Setting(
+            "card.score_meaning", "",
+            "What a score means for this asset in plain words, e.g. 'below 0.8 customers get wrong refund decisions'. "
+            "The generic scoring rules are added to the card automatically.",
+            (str,),
+        ),
+        *audit_settings(),
     ],
 )

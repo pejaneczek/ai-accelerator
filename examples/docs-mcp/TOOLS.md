@@ -25,3 +25,12 @@ Find lines containing the query. Returns [{path, line, text}] (capped at scope.m
 |---|---|---|---|---|
 | `query` | string | yes |  | Case-insensitive text to find. Matched literally, not as a regex. |
 | `directory` | string | no | `''` | Limit the search to a root or '<root>/<subdirectory>'. Empty searches every root. |
+
+## `request_doc_review`
+
+Ask the document's owners to review it. Returns the review request ID.
+
+| Input | Type | Required | Default | Description |
+|---|---|---|---|---|
+| `path` | string | yes |  | Document to review, written '<root>/<relative path>'. |
+| `note` | string | yes |  | What the reviewer should look at, in one or two sentences. |

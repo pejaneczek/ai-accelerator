@@ -24,3 +24,10 @@ jobs:
       # Offline packaging checks: no API key needed.
       - run: accelerator validate examples/support-agent
       - run: accelerator validate examples/docs-mcp
+      - run: accelerator validate examples/support-agent-evals
+      - name: Generated docs and asset cards are up to date
+        run: |
+          for k in agent mcp-server eval-suite; do accelerator config-docs $k; echo; done > docs/CONFIG.md
+          accelerator mcp docs examples/docs-mcp/server.yaml --out examples/docs-mcp/TOOLS.md
+          for d in examples/support-agent examples/docs-mcp examples/support-agent-evals; do accelerator card $d; done
+          git diff --exit-code -- docs examples || (echo "Run the commands above and commit the result." && exit 1)

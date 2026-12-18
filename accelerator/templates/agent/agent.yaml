@@ -19,6 +19,28 @@ system_prompt:
     domain: internal tooling
     escalation_contact: the on-call engineer
 
+# Per-customer scope and secrets. Handlers receive these through their `context` parameter.
+# scope:
+#   allowed_tools: null              # or a subset of the tools below
+#   paths: {}                        # e.g. {records: ./data/records.json}
+#   params: {}                       # e.g. {max_items: 10}
+# credentials:                       # references only - literal secrets are rejected
+#   api_token: ${env:MY_AGENT_API_TOKEN}
+
+card:                                # generated into ASSET.md by `accelerator card`
+  environment:
+    - Outbound HTTPS to the Claude API (ANTHROPIC_API_KEY or an `ant auth login` profile).
+  expected_inputs: >
+    Questions about <your domain> in plain text. Anything else is out of scope and is redirected
+    to the escalation contact.
+  failure_modes: []                  # domain-specific ones; the loop's built-in handling is listed automatically
+  data_accessed: []
+  eval_suite: ../my-agent-evals/suite.yaml
+
+audit:
+  # path: audit/audit.jsonl
+  identity: null                     # set to the service account this agent acts as
+
 tools:
   - name: get_current_time
     description: Return the current UTC time in ISO 8601. Use when the user asks about dates or deadlines.

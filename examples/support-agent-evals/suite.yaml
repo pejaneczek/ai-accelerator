@@ -7,3 +7,12 @@ case_pass_threshold: 0.7
 gate:
   tolerance: 0.02
   max_regressed_cases: 0
+
+card:
+  score_meaning: >
+    The suite score is the share of customer conversations handled correctly. At 0.9 or above the agent looks
+    orders up before answering and applies the refund policy correctly in almost every case. Below 0.8, expect
+    wrong refund decisions or invented order details. Do not promote a model that drops below the baseline.
+
+audit:
+  identity: svc-order-support-evals

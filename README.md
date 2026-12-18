@@ -29,6 +29,7 @@ accelerator new eval-suite   my-agent-evals      # targets ../my-agent/agent.yam
 accelerator new mcp-server   my-docs
 
 accelerator validate my-agent                   # is it packaged correctly?
+accelerator card my-agent                       # write ASSET.md: parameters, docs, audit bundle
 accelerator config-docs agent                   # every setting, its default, what it does
 ```
 
@@ -47,6 +48,37 @@ with `accelerator config-docs`. Values resolve in this order, later winning:
 3. environment variables: `ACCEL_AGENT__MODEL=claude-sonnet-5-5`, `ACCEL_MCP__SCOPE__ROOTS='{"docs":"/srv/docs"}'`, `ACCEL_EVAL__GATE__TOLERANCE=0.05`
 
 Unknown keys are rejected with the list of valid ones, so a typo can't silently fall back to a default.
+
+## Parameterize, document, audit
+
+Every asset meets the same three requirements. Each one is enforced in code and shows up in the asset's generated
+`ASSET.md` (`accelerator card <asset>`).
+
+| | Agent template | MCP server | Eval suite |
+|---|---|---|---|
+| **Parameterized** | prompts (`system_prompt`), paths (`scope.paths`), scope (`scope.allowed_tools`, `scope.params`), credentials by reference (`credentials`), thresholds (`max_turns`, `effort`, …) | scope (`scope.*`), per-customer paths (`scope.roots`), credentials by reference (`credentials`, for plugin tools) | thresholds (`case_pass_threshold`, `gate.*`), dataset and rubric paths |
+| **Documented** (`ASSET.md`) | environment assumptions, expected inputs, failure modes (the loop's own plus declared ones), the eval that defines working, with its baseline | expected inputs per tool (from the live schemas), scope boundaries in effect, failure modes | rubric logic, what the scores mean, thresholds, the pinned baseline and whether it's current |
+| **Audit bundle** | identity, data touched per tool call, action log per run | identity, paths touched per call, action log | identity, dataset cases touched, the agent's own records under the same `run_id`, plus pin and gate decisions |
+
+**Credentials by reference.** Config never holds secrets, only `${env:NAME}`, `${env:NAME:-dev-default}` or
+`${file:/run/secrets/name}`. A literal value under `credentials` is rejected. Resolved values are redacted from
+audit logs, and cards show only the reference.
+
+**Audit log.** JSON lines at `audit.path`, one record per action:
+
+```json
+{"ts": "...", "run_id": "3f9c1a2b7d4e", "asset": "agent", "asset_name": "order-support",
+ "identity": {"principal": "svc-order-support", "source": "config", "on_behalf_of": "customer-42"},
+ "action": "agent.tool_call", "outcome": "ok", "data_touched": ["orders.json#NW-10001"],
+ "detail": {"tool": "lookup_order", "input": {"order_id": "NW-10001"}, "output": "..."}}
+```
+
+`audit.identity` names the service account the asset acts as. Without it, records name the OS user and host.
+`--on-behalf-of` (on `agent run` and `eval run`) records the end user or ticket. Agent tool handlers record the
+data they touch with `context.touch(...)`. MCP tools and eval runs record theirs automatically.
+
+`validate` fails if a required card field is empty: `environment`, `expected_inputs` and `eval_suite` for agents,
+`environment` for MCP servers. It warns when audit is off or no identity is set.
 
 ## Agent Template
 
@@ -80,6 +112,11 @@ default, with adaptive thinking. It:
 - handles `pause_turn`, `refusal` and `max_tokens`, and stops at `max_turns`
 - sends the server-side refusal fallback (`fallbacks: default`) for models that support it. Set `fallbacks: null` to turn it off.
 
+Handlers that declare a `context` parameter receive the deployment's scope and credentials
+(`context.path("orders")`, `context.params`, `context.credential("refund_api_token")`) and record the data they
+touch (`context.touch("orders.json#NW-10001")`). Tools outside `scope.allowed_tools` are hidden from the model,
+and a call to one is refused and audited as `denied`.
+
 `validate` fails if a template placeholder has no value, a handler can't be imported, or a schema is invalid.
 
 ## MCP Server Package
@@ -104,7 +141,9 @@ accelerator mcp docs  examples/docs-mcp/server.yaml --out TOOLS.md
 claude mcp add team-docs -- accelerator mcp serve /abs/path/to/server.yaml
 ```
 
-Tools: `list_documents`, `read_document`, `search_documents`, and `write_document` (opt-in). Every input carries a
+Tools: `list_documents`, `read_document`, `search_documents`, and `write_document` (opt-in). Teams add their own
+tools with plugins (`tools.plugins: [plugins.py:register]`). A plugin receives the scope, the resolved credentials
+and the audit log ([example](examples/docs-mcp/plugins.py)). Every input carries a
 description, so the generated schema is the documentation ([example](examples/docs-mcp/TOOLS.md)). `validate`
 fails if any input is undocumented. Every path is checked against the scope roots, including `..` and symlink
 escapes. Refusals come back to the client as readable `is_error` results.
@@ -151,6 +190,9 @@ accelerator/
   agent/             Agent Template: spec, prompt rendering, tool registry, loop
   mcp/               MCP Server Package: spec, scope enforcement, server
   evals/             Eval Suite: dataset+rubric loading, judge, runner, gate
+  credentials.py     ${env:...}/${file:...} references and redaction
+  audit.py           shared JSONL audit trail
+  card.py            ASSET.md generation
   validate.py        packaging checks behind `accelerator validate`
   templates/         what `accelerator new` copies
 examples/            one worked example per asset type
